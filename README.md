@@ -15,7 +15,7 @@ npm run build
 
 ## Supported models
 
-The splitter reads solid per-face 3MF colors and base materials, as well as slicer filament paint encoded in `paint_color` or `mmu_segmentation`. The model must have at least two colors and each mesh needs a consistently wound, closed surface. Painted shells need a common interior point visible from their exterior triangles. Some concave models, internal cavities, overlapping shells, gradients, and textures are outside the scope of this beta.
+The splitter reads solid per-face 3MF colors and base materials, as well as slicer filament paint encoded in `paint_color` or `mmu_segmentation`. The importer accepts archives up to 100 MiB and up to 500,000 triangles across the build after paint subdivision. The model must have at least two colors and each mesh needs a consistently wound, closed surface. Painted shells need a common interior point visible from their exterior triangles. Some concave models, internal cavities, overlapping shells, gradients, and textures are outside the scope of this beta.
 
 The split preserves the original exterior triangles and uses shared surfaces with zero clearance. The assembled 3MF and all STLs use the original placement in millimeters. Check printability and add any necessary clearance in your own tooling before printing.
 

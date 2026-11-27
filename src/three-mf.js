@@ -1,9 +1,11 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { cross, dot, edgeKey, subtract } from './geometry.js';
 
-const LIMIT = 180_000;
-const MAX_ARCHIVE = 32 * 1024 * 1024;
-const MAX_XML = 120 * 1024 * 1024;
+const MEBIBYTE = 1024 * 1024;
+export const MAX_3MF_MIB = 100;
+export const MAX_3MF_TRIANGLES = 500_000;
+const MAX_XML = 240 * MEBIBYTE;
+const triangleLimitMessage = `This 3MF exceeds the ${MAX_3MF_TRIANGLES.toLocaleString('en-US')} triangle limit after paint subdivision.`;
 const fallback = ['#C5C9C2', '#EE7359', '#378676', '#E7B84B', '#7386D0', '#D778AE', '#7D6957', '#4A94B8'];
 const unitScale = { micron: 0.001, millimeter: 1, centimeter: 10, inch: 25.4, foot: 304.8, meter: 1000 };
 const identity = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0];
@@ -13,6 +15,16 @@ const first = (node, name) => children(node, name)[0];
 const attr = (node, name) => Array.from(node.attributes).find((entry) => entry.localName === name)?.value;
 const id = (node) => node.getAttribute('id');
 const hexColor = (value) => /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(value ?? '') ? value.slice(0, 7).toUpperCase() : null;
+
+export function check3mfSize(bytes) {
+  if (bytes > MAX_3MF_MIB * MEBIBYTE) throw new Error(`This 3MF exceeds the ${MAX_3MF_MIB} MiB file limit.`);
+}
+
+function* meshElements(node, name) {
+  for (let element = node?.firstElementChild; element; element = element.nextElementSibling) {
+    if (element.localName === name) yield element;
+  }
+}
 
 function xml(value) {
   const parsed = new DOMParser().parseFromString(strFromU8(value), 'application/xml');
@@ -130,17 +142,17 @@ function refinements(vertices) {
       (value + vertices[face[1]][axis] + vertices[face[2]][axis]) / 3)) - 1;
     loop.forEach((point, index) => emit([point, loop[(index + 1) % loop.length], center]));
   }
-  return { midpoint, conform };
+  return { midpoint, conform, hasSplits: () => splits.size > 0 };
 }
 
 export function read3mf(data, filename) {
-  if (data.byteLength > MAX_ARCHIVE) throw new Error('This 3MF exceeds the 32 MB file limit.');
+  check3mfSize(data.byteLength);
   let files;
   let size = 0;
   let tooLarge = false;
   try {
     files = unzipSync(data, { filter: (entry) => {
-      if (!/(\.model|\.config|^_rels\/\.rels)$/i.test(entry.name)) return false;
+      if (!/(\.model|^metadata\/(project_settings|model_settings)\.config|^_rels\/\.rels)$/i.test(entry.name)) return false;
       size += entry.originalSize;
       if (size > MAX_XML) tooLarge = true;
       return !tooLarge;
@@ -198,6 +210,7 @@ export function read3mf(data, filename) {
     if (documents.has(path)) return documents.get(path);
     if (!unpacked.has(path)) throw new Error('A model component is missing from the 3MF.');
     const model = xml(unpacked.get(path));
+    unpacked.delete(path);
     if (model.localName !== 'model') throw new Error('The 3MF is missing its model element.');
     const unit = unitScale[model.getAttribute('unit') ?? 'millimeter'];
     if (!unit) throw new Error('This 3MF uses an unsupported unit.');
@@ -215,7 +228,7 @@ export function read3mf(data, filename) {
   }
 
   const meshes = [];
-  let budget = LIMIT;
+  let budget = MAX_3MF_TRIANGLES;
   let objects = 0;
   function visit(path, objectId, matrix, rootId, depth = 0) {
     if (depth > 24 || ++objects > 500) throw new Error('The 3MF has too many nested or repeated objects.');
@@ -236,7 +249,8 @@ export function read3mf(data, filename) {
     const { unit: baseUnit } = load(mainPath);
     const vertices = [];
     const vertexIndex = new Map();
-    const modelVertices = children(first(mesh, 'vertices'), 'vertex').map((vertex) => {
+    const modelVertices = [];
+    for (const vertex of meshElements(first(mesh, 'vertices'), 'vertex')) {
       const coords = ['x', 'y', 'z'].map((axis) => Number(vertex.getAttribute(axis) ?? NaN) * unit / baseUnit);
       const point = place(coords, matrix).map((value) => value * baseUnit);
       if (point.some((value) => !Number.isFinite(value) || Math.abs(value) > 1e7)) {
@@ -244,19 +258,19 @@ export function read3mf(data, filename) {
       }
       const key = point.join(',');
       if (!vertexIndex.has(key)) vertexIndex.set(key, vertices.push(point) - 1);
-      return vertexIndex.get(key);
-    });
+      modelVertices.push(vertexIndex.get(key));
+    }
     const faces = [];
     const colors = [];
-    const leaves = [];
-    const { midpoint, conform } = refinements(vertices);
+    const { midpoint, conform, hasSplits } = refinements(vertices);
     const objectSlot = objectSlots.get(`${rootId}:${objectId}`) ?? objectSlots.get(rootId) ?? 1;
     const mirrored = dot(matrix.slice(0, 3), cross(matrix.slice(3, 6), matrix.slice(6, 9))) < 0;
     const keep = (face, key) => {
-      if (leaves.length >= budget) throw new Error('This 3MF exceeds the 180,000 triangle limit after paint subdivision.');
-      leaves.push([face, key]);
+      if (faces.length >= budget) throw new Error(triangleLimitMessage);
+      faces.push(mirrored ? [face[0], face[2], face[1]] : face);
+      colors.push(key);
     };
-    for (const triangle of children(first(mesh, 'triangles'), 'triangle')) {
+    for (const triangle of meshElements(first(mesh, 'triangles'), 'triangle')) {
       const face = ['v1', 'v2', 'v3'].map((property) => modelVertices[Number(triangle.getAttribute(property) ?? NaN)]);
       if (face.includes(undefined) || new Set(face).size !== 3) throw new Error('The mesh contains an invalid triangle.');
       const paint = attr(triangle, 'paint_color') ?? attr(triangle, 'mmu_segmentation');
@@ -275,14 +289,21 @@ export function read3mf(data, filename) {
       if (p1 !== p2 || p1 !== p3) throw new Error('Gradient-painted triangles are unsupported. Use solid paint or filament assignments.');
       keep(face, material(materials.get(resource), Number(p1)));
     }
-    for (const [face, key] of leaves) {
-      conform(face, (resolved) => {
-        if (--budget < 0) throw new Error('This 3MF exceeds the 180,000 triangle limit after paint subdivision.');
-        faces.push(mirrored ? [resolved[0], resolved[2], resolved[1]] : resolved);
-        colors.push(key);
-      });
+    if (hasSplits()) {
+      const refinedFaces = [];
+      const refinedColors = [];
+      for (const [index, face] of faces.entries()) {
+        conform(face, (resolved) => {
+          if (--budget < 0) throw new Error(triangleLimitMessage);
+          refinedFaces.push(resolved);
+          refinedColors.push(colors[index]);
+        });
+      }
+      meshes.push({ vertices, faces: refinedFaces, colors: refinedColors });
+    } else if (faces.length) {
+      budget -= faces.length;
+      meshes.push({ vertices, faces, colors });
     }
-    if (faces.length) meshes.push({ vertices, faces, colors });
   }
 
   for (const item of children(load(mainPath).build, 'item')) {

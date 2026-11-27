@@ -3,7 +3,7 @@ import '@fontsource/ibm-plex-mono/500.css';
 import './style.css';
 import { makeDemo } from './demo.js';
 import { splitModel } from './geometry.js';
-import { cleanName, makeStl, partFilename, read3mf } from './three-mf.js';
+import { MAX_3MF_MIB, MAX_3MF_TRIANGLES, check3mfSize, cleanName, makeStl, partFilename, read3mf } from './three-mf.js';
 import { createViewer } from './viewer.js';
 import { icon, arrowDown, arrowDownToLine, arrowRight, box, check, circleAlert, circleHelp, cursor, file, focus, layers, shield, upload, x } from './icons.js';
 
@@ -52,7 +52,7 @@ app.innerHTML = `
         <div class="dropzone" id="dropzone">
           <span class="drop-icon">${icon(file)}</span>
           <strong>Drop a painted 3MF here</strong>
-          <span class="drop-note">3MF files up to 32 MB</span>
+          <span class="drop-note">Up to ${MAX_3MF_MIB} MiB and ${MAX_3MF_TRIANGLES.toLocaleString('en-US')} triangles</span>
           <button class="button browse-button" id="browse" type="button">Browse files ${icon(arrowRight)}</button>
         </div>
         <div id="activity" class="activity" hidden role="status"><span class="spinner"></span><span id="activity-text"></span></div>
@@ -170,7 +170,7 @@ async function loadFile(file) {
   setActivity('Reading your 3MF…');
   try {
     if (!/\.3mf$/i.test(file.name)) throw new Error('Choose a file with the .3mf extension.');
-    if (file.size > 32 * 1024 * 1024) throw new Error('This 3MF exceeds the 32 MB file limit.');
+    check3mfSize(file.size);
     const bytes = await file.arrayBuffer();
     if (worker !== job) return;
     await new Promise((resolve) => setTimeout(resolve, 0));

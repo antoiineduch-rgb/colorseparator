@@ -38,7 +38,7 @@ export function topology(vertices, faces) {
       const to = face[(side + 1) % 3];
       firstFace[from] = index;
       incidentCount[from]++;
-      const key = edgeKey(from, to);
+      const key = Math.min(from, to) * vertices.length + Math.max(from, to);
       const entry = edges.get(key);
       const corner = index * 3 + side;
       if (entry === undefined) {
