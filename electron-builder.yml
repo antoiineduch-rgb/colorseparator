@@ -1,0 +1,19 @@
+appId: com.painttoparts.desktop
+productName: From Paint to Parts
+directories:
+  buildResources: build-resources
+  output: release
+files:
+  - dist/**/*
+  - desktop/main.cjs
+  - package.json
+win:
+  icon: build-resources/icon.ico
+nsis:
+  artifactName: Paint-to-Parts-Setup-${version}-${arch}.${ext}
+  installerIcon: build-resources/icon.ico
+  uninstallerIcon: build-resources/icon.ico
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  shortcutName: From Paint to Parts

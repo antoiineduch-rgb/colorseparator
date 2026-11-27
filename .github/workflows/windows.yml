@@ -1,0 +1,28 @@
+name: Windows installer
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:windows
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Paint-to-Parts-Windows-x64
+          path: release/Paint-to-Parts-Setup-*-x64.exe
+          if-no-files-found: error
