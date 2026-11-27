@@ -84,7 +84,7 @@ app.innerHTML = `
       <h2 id="guide-title">How it works</h2>
       <details><summary>Which 3MF files can I use?</summary><p>Upload a solid mesh painted in Bambu Studio, OrcaSlicer or PrusaSlicer, or a 3MF with solid per-face colors or materials. Save the project as a 3MF with at least two colors. Meshes with open edges, internal holes or deep recesses may fail. Gradients and textures are unsupported.</p></details>
       <details><summary>How do I reassemble my parts?</summary><p>Import the assembled 3MF from the ZIP to keep the original placements and colors. The individual STL files are in millimeters and share the same origin. In your slicer, load them together as parts of one object to retain alignment.</p></details>
-      <details><summary>What should I check before printing?</summary><p>Preview each piece in your slicer and confirm the seams, wall thickness and fit. Matching surfaces use the same coordinates. Add clearance for your printer if you plan to assemble parts after printing.</p></details>
+      <details><summary>What should I check before printing?</summary><p>Preview each piece in your slicer and confirm the seams, wall thickness and fit. Two color regions with a single flat boundary can form a flat joint. Matching surfaces use the same coordinates. Add clearance for your printer if you plan to assemble parts after printing.</p></details>
     </section>
   </main>
   <footer class="site-footer"><div class="shell footer-inner"><a class="wordmark" href="#top"><span class="brand-icon">${icon(layers)}</span> Paint<span class="wordmark-light">to</span>Parts</a><span>Beta testing · Free during beta testing</span></div></footer>`;
