@@ -21,7 +21,7 @@ The split preserves the original exterior triangles and uses shared surfaces wit
 
 ## Windows desktop app
 
-Use the x64 installer `Paint-to-Parts-Setup-0.1.0-x64.exe` to install From Paint to Parts on Windows. It works offline. The beta installer is unsigned, so Windows may show a SmartScreen prompt.
+Download and run the x64 installer from [GitHub Releases](https://github.com/antoiineduch-rgb/colorseparator/releases). It works offline. The beta installer is unsigned, so Windows may show a SmartScreen prompt.
 
 To build the installer on Windows with Node.js 24:
 

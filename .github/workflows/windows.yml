@@ -3,6 +3,7 @@ name: Windows installer
 on:
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -26,3 +27,27 @@ jobs:
           name: Paint-to-Parts-Windows-x64
           path: release/Paint-to-Parts-Setup-*-x64.exe
           if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: Paint-to-Parts-Windows-x64
+          path: installer
+      - name: Publish the Windows installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          installer="installer/Paint-to-Parts-Setup-${RELEASE_TAG#v}-x64.exe"
+          test -s "$installer"
+          gh release create "$RELEASE_TAG" "$installer" --verify-tag --prerelease \
+            --title "From Paint to Parts ${RELEASE_TAG} beta" \
+            --notes "Windows x64 installer. This beta build is unsigned."
